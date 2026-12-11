@@ -21,7 +21,7 @@
 <div id="unlock-banner" class="banner" hidden>
   <div>
     <strong>Retrouvez vos comptes Instagram et Facebook</strong>
-    <span>Entrez le mot de passe de synchronisation (une seule fois sur ce PC).</span>
+    <span>Entrez le mot de passe de l'événement qu'on vous a donné (une seule fois sur ce PC).</span>
   </div>
   <form id="unlock-form" class="inline">
     <input type="password" id="unlock-pass" placeholder="Mot de passe" autocomplete="current-password">
@@ -143,6 +143,8 @@
       </div>
     </div>
 
+    <details id="admin-box" class="admin">
+      <summary>Configuration administrateur : connexion aux comptes Meta</summary>
     <div class="card">
       <h2>1. Application Meta</h2>
       <p class="hint">Créez une application sur developers.facebook.com (voir le guide README.md), puis collez ses identifiants ici.</p>
@@ -165,6 +167,7 @@
         <button id="btn-token">Utiliser ce jeton</button>
       </details>
     </div>
+    </details>
 
     <div class="card">
       <h2>Hashtags</h2>
@@ -180,15 +183,18 @@
     </div>
 
     <div class="card">
-      <h2>Synchronisation entre PC</h2>
+      <h2>Partage des comptes (tous les PC)</h2>
       <div id="sync-detail"></div>
       <form id="sync-pass-form" hidden>
-        <p class="hint">Choisissez un mot de passe : vos comptes seront enregistrés <strong>chiffrés</strong> dans le dépôt Git.
-          Sur un autre PC, il suffira de récupérer le dépôt, lancer <code>start.bat</code> et saisir ce mot de passe une fois.
-          Conservez-le bien : il ne peut pas être récupéré.</p>
-        <input type="password" id="sync-pass" placeholder="Mot de passe (6 caractères minimum)" autocomplete="new-password">
-        <input type="password" id="sync-pass2" placeholder="Confirmer le mot de passe" autocomplete="new-password">
-        <button type="submit">Activer la synchronisation</button>
+        <p class="hint">Choisissez le <strong>mot de passe de l'événement</strong> : les comptes sont alors enregistrés
+          <strong>chiffrés</strong> dans le dépôt, et toutes les personnes qui installent l'outil les retrouvent en tapant ce mot de passe.
+          Le dépôt étant public, utilisez un mot de passe long : le bouton « Générer » en crée un solide.
+          Notez-le bien, il ne peut pas être récupéré.</p>
+        <div class="pass-row">
+          <input type="text" id="sync-pass" placeholder="Mot de passe (12 caractères minimum)" autocomplete="off" spellcheck="false">
+          <button type="button" id="btn-gen-pass" class="ghost">Générer</button>
+        </div>
+        <button type="submit">Activer le partage des comptes</button>
       </form>
     </div>
 

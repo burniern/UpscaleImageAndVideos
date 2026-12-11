@@ -107,3 +107,9 @@ textarea.invalid { border-color: var(--err); box-shadow: 0 0 0 2px #fee2e2; }
 .grp { display: grid; grid-template-columns: 180px 1fr auto; gap: 8px; align-items: start; margin-bottom: 8px; }
 .grp input, .grp textarea { margin: 0 !important; }
 .card h3 { font-size: 14px; margin: 16px 0 8px; }
+details.admin { margin-bottom: 16px; }
+details.admin > summary { padding: 12px 4px; font-weight: 600; }
+details.admin[open] > summary { margin-bottom: 8px; }
+.pass-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.pass-row input { margin: 0 !important; font-family: Consolas, monospace; }
+.big-pass { font-family: Consolas, monospace; font-size: 18px; background: #f0f1f5; padding: 8px 12px; border-radius: 8px; display: inline-block; user-select: all; }

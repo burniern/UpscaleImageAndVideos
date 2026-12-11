@@ -12,9 +12,27 @@ Formats : publication simple, **carrousel** (2 à 10 fichiers), **Reel**, **Stor
 
 ---
 
+## Installer l'outil (pour tout le monde, en 1 commande)
+
+Aucun compte GitHub n'est nécessaire, et rien à installer avant.
+
+1. Appuyez sur les touches **Windows + R**.
+2. Collez cette ligne, puis appuyez sur **Entrée** :
+
+```bash
+powershell -ExecutionPolicy Bypass -NoProfile -Command "irm https://raw.githubusercontent.com/burniern/UpscaleImageAndVideos/main/install.ps1 | iex"
+```
+
+3. Patientez quelques minutes. Un raccourci **« Publieur Instagram Facebook »** apparaît sur le Bureau, et l'outil s'ouvre.
+4. Tapez le **mot de passe de l'événement** donné par l'organisateur. C'est fini : Instagram et Facebook sont connectés.
+
+L'outil se met à jour tout seul à chaque lancement. En cas de problème, relancez simplement la même commande : elle répare l'installation sans perdre les données.
+
+---
+
 ## Utilisation au quotidien
 
-Double-cliquez sur **`start.bat`**. Le navigateur s'ouvre sur l'application. Gardez la fenêtre noire ouverte : la fermer arrête l'application.
+Double-cliquez sur le raccourci **« Publieur Instagram Facebook »** du Bureau (ou sur `start.bat` pour l'administrateur). Le navigateur s'ouvre sur l'application. Gardez la fenêtre noire ouverte : la fermer arrête l'application.
 
 1. **Nouvelle publication** : glissez vos fichiers, choisissez le format et les destinations, puis cliquez sur **« Améliorer et voir l'aperçu »**.
 2. Patientez pendant le traitement : une barre de progression s'affiche pour chaque fichier.
@@ -24,7 +42,9 @@ Double-cliquez sur **`start.bat`**. Le navigateur s'ouvre sur l'application. Gar
 
 ---
 
-## Installation sur un PC (première fois)
+## Installation administrateur (organisateur, avec Git)
+
+> Seul l'organisateur a besoin de cette méthode : elle permet de **partager** les comptes et les hashtags avec tout le monde.
 
 ### Prérequis (une seule fois par PC)
 
@@ -43,15 +63,15 @@ Puis ouvrez le dossier `UpscaleImageAndVideos\social-publisher` et double-clique
 
 Au premier lancement, l'application installe tout ce dont elle a besoin : environnement Python, FFmpeg pour la vidéo et Real-ESRGAN pour l'IA. Comptez quelques minutes selon la connexion.
 
-### Sur un PC où les comptes sont déjà synchronisés
+### Sur un PC où les comptes sont déjà partagés
 
-Un **bandeau** en haut de la page demande le **mot de passe de synchronisation**. Saisissez-le une fois : Instagram, Facebook, les hashtags et les réglages sont retrouvés, et le mot de passe n'est plus demandé sur ce PC.
+Un **bandeau** en haut de la page demande le **mot de passe de l'événement**. Saisissez-le une fois : Instagram, Facebook, les hashtags et les réglages sont retrouvés, et le mot de passe n'est plus demandé sur ce PC.
 
 ---
 
 ## Connexion à Instagram et Facebook (une seule fois)
 
-> À faire **une seule fois**, sur n'importe quel PC. Les autres PC récupèrent la connexion grâce à la synchronisation.
+> À faire **une seule fois, par l'organisateur**, sur son PC administrateur. Les autres personnes récupèrent la connexion avec le mot de passe de l'événement : elles n'ont **rien à configurer chez Meta**.
 
 ### Conditions côté Meta
 
@@ -72,25 +92,29 @@ L'app peut rester en **mode Développement** : en tant qu'administrateur de l'ap
 
 ### Dans l'application, onglet Paramètres
 
+Ouvrez la section **« Configuration administrateur »**, puis :
+
 1. Collez l'**App ID** et la **clé secrète**, puis cliquez sur **Enregistrer**.
 2. Cliquez sur **Se connecter avec Facebook** et acceptez **toutes** les autorisations demandées, pour la Page et le compte Instagram.
 3. Si vous gérez plusieurs Pages, choisissez la bonne.
-4. **Synchronisation entre PC** : choisissez un mot de passe, puis cliquez sur **Activer la synchronisation**.
+4. **Partage des comptes** : cliquez sur **Générer** pour créer le mot de passe de l'événement, notez-le, puis cliquez sur **Activer le partage des comptes**. Transmettez ce mot de passe aux personnes qui utiliseront l'outil, par message privé ou de vive voix, jamais publiquement.
 5. Cliquez sur **Tester la connexion** pour vérifier.
 
 Si le bouton de connexion échoue, utilisez « Autre méthode : coller un jeton d'accès ». Générez le jeton dans l'[Explorateur de l'API Graph](https://developers.facebook.com/tools/explorer/) avec les autorisations indiquées.
 
 ---
 
-## Synchronisation entre PC : comment ça marche
+## Partage des comptes : comment ça marche
 
-- Les comptes (identifiants de l'app Meta, jetons d'accès) sont enregistrés **chiffrés** dans `config/comptes.enc`, protégés par votre mot de passe. Sans ce mot de passe, le fichier est inutilisable.
+- Les comptes (identifiants de l'app Meta, jetons d'accès) sont enregistrés **chiffrés** dans `config/comptes.enc`, protégés par le mot de passe de l'événement : 12 caractères minimum, chiffrement scrypt + AES. Sans ce mot de passe, le fichier est inutilisable.
 - Les hashtags et réglages non sensibles sont dans `config/reglages.json`.
-- À chaque modification, l'application **envoie automatiquement** ces fichiers sur Git (commit + push). À chaque lancement, `start.bat` **récupère** les dernières versions (git pull).
-- Le mot de passe n'est **jamais** enregistré dans le dépôt. Sur chaque PC, une clé locale est gardée dans `data/`, un dossier qui n'est pas synchronisé.
-- **Gardez précieusement le mot de passe.** S'il est perdu : supprimez `config/comptes.enc`, reconnectez-vous et choisissez un nouveau mot de passe.
+- **L'organisateur** (installation Git) envoie automatiquement ces fichiers sur GitHub à chaque modification. **Tout le monde** les récupère automatiquement à chaque lancement.
+- Les modifications de hashtags faites par les autres personnes restent sur leur PC. Seules celles de l'organisateur sont partagées.
+- Le mot de passe n'est **jamais** enregistré dans le dépôt. Sur chaque PC, une clé locale est gardée dans `data/`, un dossier qui n'est pas partagé.
+- **Le dépôt doit rester public** pour que l'installation fonctionne sans compte GitHub. C'est pourquoi le mot de passe doit être long : utilisez le bouton « Générer ».
+- **Après l'événement, ou si le mot de passe a circulé trop largement** : dans *Paramètres*, cliquez sur *Se déconnecter*, supprimez `config/comptes.enc`, reconnectez-vous et générez un nouveau mot de passe. Pour couper immédiatement l'accès des anciens jetons, retirez aussi l'app dans Facebook (*Paramètres → Sécurité → Intégrations professionnelles*).
 
-> Gardez le dépôt GitHub **privé** : même chiffrés, les fichiers de comptes n'ont rien à faire en public.
+> **Historique non partagé** : chaque PC a son propre historique et ses propres publications programmées. Coordonnez-vous pour ne pas publier deux fois la même chose.
 
 ---
 

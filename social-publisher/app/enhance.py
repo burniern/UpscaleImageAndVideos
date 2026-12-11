@@ -19,8 +19,6 @@ import time
 from pathlib import Path
 from typing import Callable
 
-import cv2
-import numpy as np
 from PIL import Image, ImageCms, ImageEnhance, ImageFilter, ImageOps
 
 from . import tools
@@ -172,11 +170,28 @@ def load_image(path: Path) -> Image.Image:
     return img.convert("RGB")
 
 
-def _retouch_image(img: Image.Image, denoise: bool) -> Image.Image:
+def _denoise_image(img: Image.Image, work: Path) -> Image.Image:
+    """Débruitage « non-local means » via FFmpeg (doux, préserve les détails)."""
+    ff = tools.ffmpeg_path()
+    if not ff:
+        return img
+    src, dst = work / "_dn_in.png", work / "_dn_out.png"
+    img.save(src, compress_level=1)
+    try:
+        res = tools.run([ff, "-y", "-hide_banner", "-loglevel", "error", "-i", src,
+                         "-vf", "nlmeans=s=2.0:p=7:r=15", dst], timeout=600)
+        if res.returncode == 0 and dst.exists():
+            with Image.open(dst) as out:
+                return out.convert("RGB")
+    finally:
+        src.unlink(missing_ok=True)
+        dst.unlink(missing_ok=True)
+    return img
+
+
+def _retouch_image(img: Image.Image, denoise: bool, work: Path) -> Image.Image:
     if denoise:
-        arr = cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2BGR)
-        arr = cv2.fastNlMeansDenoisingColored(arr, None, 3, 3, 7, 21)
-        img = Image.fromarray(cv2.cvtColor(arr, cv2.COLOR_BGR2RGB))
+        img = _denoise_image(img, work)
     # Tonalité : auto-contraste doux (mélangé à 35 %), puis couleurs un peu plus vives
     auto = ImageOps.autocontrast(img, cutoff=0.3, preserve_tone=True)
     img = Image.blend(img, auto, 0.35)
@@ -273,7 +288,7 @@ def process_image(src: Path, work: Path, idx: int, fmt: str, targets: list[str],
 
     if opts.get("retouch"):
         progress(60, "Retouches (bruit, tonalité, couleurs)…")
-        master = _retouch_image(master, denoise=not used_ai)
+        master = _retouch_image(master, denoise=not used_ai, work=work)
         steps.append("Retouches : " + ("" if used_ai else "débruitage, ") + "tonalité, couleurs")
 
     progress(80, "Export aux formats Instagram / Facebook…")

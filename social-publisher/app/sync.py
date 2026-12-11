@@ -12,6 +12,7 @@ en arrière-plan. start.bat récupère les modifications (git pull) à chaque la
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import logging
 import os
@@ -39,8 +40,12 @@ _git_lock = threading.Lock()
 
 # ---------------------------------------------------------------- chiffrement
 
-def _derive(password: str, salt: bytes) -> bytes:
-    kdf = Scrypt(salt=salt, length=32, n=2 ** 15, r=8, p=1)
+KDF_N = 2 ** 17      # coût de scrypt (~128 Mo, ~0,5 s) : rend les essais de mots de passe très lents
+MIN_PASSWORD = 12
+
+
+def _derive(password: str, salt: bytes, n: int = KDF_N) -> bytes:
+    kdf = Scrypt(salt=salt, length=32, n=n, r=8, p=1)
     return base64.urlsafe_b64encode(kdf.derive(password.encode("utf-8")))
 
 
@@ -65,6 +70,16 @@ def _read_secret_file() -> dict | None:
         return None
 
 
+_admin: bool | None = None
+
+
+def admin_install() -> bool:
+    global _admin
+    if _admin is None:
+        _admin = is_admin_install()
+    return _admin
+
+
 def state() -> dict:
     enc = _read_secret_file()
     local = _read_local_key()
@@ -74,13 +89,15 @@ def state() -> dict:
         "has_password": local is not None,
         "locked": enc is not None and not unlocked,
         "git": dict(_git_state),
+        "admin": admin_install(),
     }
 
 
 def set_password(password: str) -> None:
     """Première configuration sur ce PC (aucun fichier chiffré existant)."""
-    if len(password) < 6:
-        raise ValueError("Le mot de passe doit contenir au moins 6 caractères.")
+    if len(password) < MIN_PASSWORD:
+        raise ValueError(f"Le mot de passe doit contenir au moins {MIN_PASSWORD} caractères "
+                         "(le fichier chiffré est public : utilisez le bouton « Générer »).")
     if _read_secret_file():
         raise ValueError("Un fichier de comptes existe déjà : utilisez « Déverrouiller » avec son mot de passe.")
     salt = os.urandom(16)
@@ -93,7 +110,7 @@ def unlock(password: str) -> None:
     if not enc:
         raise ValueError("Aucun fichier de comptes à déverrouiller.")
     salt = base64.b64decode(enc["salt"])
-    key = _derive(password, salt)
+    key = _derive(password, salt, int(enc.get("n", 2 ** 15)))
     try:
         Fernet(key).decrypt(enc["data"].encode())
     except InvalidToken:
@@ -106,11 +123,17 @@ def unlock(password: str) -> None:
 
 def load() -> None:
     """Charge config/ dans la base locale (au démarrage et après un déverrouillage)."""
+    # Réglages partagés : appliqués seulement s'ils ont changé depuis le dernier chargement,
+    # pour ne pas écraser ce qui a été modifié localement entre-temps.
     try:
-        plain = json.loads(PLAIN_FILE.read_text(encoding="utf-8"))
-        for k in PLAIN_KEYS:
-            if k in plain:
-                db.set_setting(k, plain[k])
+        raw = PLAIN_FILE.read_text(encoding="utf-8")
+        digest = hashlib.sha256(raw.encode()).hexdigest()
+        if digest != db.get_setting("_reglages_hash"):
+            plain = json.loads(raw)
+            for k in PLAIN_KEYS:
+                if k in plain:
+                    db.set_setting(k, plain[k])
+            db.set_setting("_reglages_hash", digest)
     except (OSError, ValueError):
         pass
     enc, local = _read_secret_file(), _read_local_key()
@@ -133,18 +156,28 @@ def save(message: str = "Mise à jour des comptes et réglages") -> None:
     """Écrit config/ depuis la base locale puis l'envoie sur Git en arrière-plan."""
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     plain = {k: db.get_setting(k) for k in PLAIN_KEYS}
-    PLAIN_FILE.write_text(json.dumps(plain, ensure_ascii=False, indent=2), encoding="utf-8")
+    raw = json.dumps(plain, ensure_ascii=False, indent=2)
+    PLAIN_FILE.write_text(raw, encoding="utf-8")
+    db.set_setting("_reglages_hash", hashlib.sha256(raw.encode()).hexdigest())
     local = _read_local_key()
     enc = _read_secret_file()
     if local and (not enc or base64.b64decode(enc["salt"]) == local[0]):
         secrets = {k: db.get_setting(k) for k in SECRET_KEYS}
         token = Fernet(local[1]).encrypt(json.dumps(secrets).encode()).decode()
-        SECRET_FILE.write_text(json.dumps({"v": 1, "salt": base64.b64encode(local[0]).decode(),
+        n = int(enc.get("n", 2 ** 15)) if enc else KDF_N
+        SECRET_FILE.write_text(json.dumps({"v": 1, "n": n, "salt": base64.b64encode(local[0]).decode(),
                                            "data": token}, indent=1), encoding="utf-8")
     threading.Thread(target=_git_push, args=(message,), daemon=True).start()
 
 
 # ---------------------------------------------------------------- Git
+
+def is_admin_install() -> bool:
+    """Installation « administrateur » = dossier issu d'un git clone (peut envoyer sur Git)."""
+    import shutil
+
+    return bool(shutil.which("git")) and _git("rev-parse", "--is-inside-work-tree").returncode == 0
+
 
 def _git(*args: str):
     return tools.run(["git", "-C", db.ROOT_DIR, *args], timeout=120)
@@ -153,12 +186,14 @@ def _git(*args: str):
 def _git_push(message: str) -> None:
     import shutil
 
+    off_msg = ("Réglages enregistrés sur ce PC uniquement "
+               "(seul l'administrateur partage les réglages avec tout le monde).")
     if not shutil.which("git"):
-        _git_state.update(status="off", message="Git n'est pas installé : synchronisation manuelle.")
+        _git_state.update(status="off", message=off_msg)
         return
     with _git_lock:
         if _git("rev-parse", "--is-inside-work-tree").returncode != 0:
-            _git_state.update(status="off", message="Ce dossier n'est pas un dépôt Git.")
+            _git_state.update(status="off", message=off_msg)
             return
         _git_state.update(status="running", message="Envoi des réglages vers Git…")
         _git("add", "config")

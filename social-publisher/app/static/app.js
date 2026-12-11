@@ -405,6 +405,7 @@ async function loadSettings() {
   $("#pages-select").innerHTML = pages.pages.map((p) =>
     `<option value="${esc(p.id)}" ${p.id === pages.selected ? "selected" : ""}>${esc(p.name)}${p.instagram ? " (@" + esc(p.instagram) + ")" : " (sans Instagram)"}</option>`).join("");
   $("#btn-test").hidden = $("#btn-disconnect").hidden = !st.connected;
+  $("#admin-box").open = !st.connected && !st.sync.locked;
   renderSync(st.sync);
   const tags = await api("/api/hashtags");
   if (document.activeElement?.closest?.("#groups-editor") == null) { $("#default-tags").value = tags.default; renderGroups(tags.groups); }
@@ -446,8 +447,11 @@ function renderSync(sy) {
   if (sy.locked) {
     $("#sync-detail").innerHTML = `<p class="error">Comptes synchronisés trouvés : déverrouillez-les avec le bandeau en haut de la page.</p>`;
     $("#sync-pass-form").hidden = true;
+  } else if (sy.has_password && !sy.admin) {
+    $("#sync-detail").innerHTML = `<p class="ok-text">✅ Comptes de l'événement déverrouillés. Ils sont mis à jour automatiquement à chaque lancement de l'outil.</p>`;
+    $("#sync-pass-form").hidden = true;
   } else if (sy.has_password) {
-    $("#sync-detail").innerHTML = `<p class="ok-text">✅ Synchronisation active : vos comptes et réglages sont enregistrés chiffrés dans le dépôt Git et récupérés automatiquement au lancement.</p>` + gitLine;
+    $("#sync-detail").innerHTML = `<p class="ok-text">✅ Partage actif : les comptes et les hashtags sont enregistrés chiffrés dans le dépôt et récupérés automatiquement par tous les PC.</p>` + gitLine;
     $("#sync-pass-form").hidden = true;
   } else {
     $("#sync-detail").innerHTML = `<p>Synchronisation non activée : les comptes restent uniquement sur ce PC.</p>`;
@@ -456,12 +460,21 @@ function renderSync(sy) {
 }
 $("#sync-pass-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if ($("#sync-pass").value !== $("#sync-pass2").value) { setMsg($("#settings-msg"), "Les deux mots de passe ne correspondent pas.", "err"); return; }
+  const pass = $("#sync-pass").value;
+  if (!confirm(`Mot de passe de l'événement :\n\n${pass}\n\nL'avez-vous bien noté ? Il ne pourra pas être récupéré.`)) return;
   try {
-    await postJSON("/api/sync/password", { password: $("#sync-pass").value });
-    $("#sync-pass").value = $("#sync-pass2").value = "";
-    setMsg($("#settings-msg"), "Synchronisation activée.", "ok"); loadSettings();
+    await postJSON("/api/sync/password", { password: pass });
+    $("#sync-pass").value = "";
+    setMsg($("#settings-msg"), "Partage des comptes activé. Donnez le mot de passe aux personnes qui utiliseront l'outil.", "ok"); loadSettings();
   } catch (err) { setMsg($("#settings-msg"), err.message, "err"); }
+});
+$("#btn-gen-pass").addEventListener("click", () => {
+  // 4 groupes de 4 caractères faciles à dicter (sans 0/O, 1/l/I)
+  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const rnd = new Uint32Array(16); crypto.getRandomValues(rnd);
+  const groups = [];
+  for (let g = 0; g < 4; g++) groups.push([...rnd.slice(g * 4, g * 4 + 4)].map((n) => chars[n % chars.length]).join(""));
+  $("#sync-pass").value = groups.join("-");
 });
 $("#unlock-form").addEventListener("submit", async (e) => {
   e.preventDefault();
