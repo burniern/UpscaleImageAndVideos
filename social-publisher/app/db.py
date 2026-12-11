@@ -3,7 +3,7 @@
 Cycle de vie d'une publication :
 draft -> queued (attente de traitement) -> processing -> ready (aperçu à valider)
       -> scheduled -> publishing -> done | partial | error
-                               \-> remote_scheduled (confiée à Upload-Post avec sa date) -> done | error
+                               +-> remote_scheduled (confiée à Upload-Post avec sa date) -> done | error
 Autres statuts : process_error, cancelled.
 """
 import json
