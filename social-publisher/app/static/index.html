@@ -132,11 +132,6 @@
     <div class="card">
       <h2>Connexion actuelle</h2>
       <div id="conn-detail"></div>
-      <div id="pages-box" hidden>
-        <label>Page Facebook à utiliser :
-          <select id="pages-select"></select></label>
-        <button id="btn-select-page">Utiliser cette Page</button>
-      </div>
       <div class="buttons">
         <button id="btn-test" class="ghost">Tester la connexion</button>
         <button id="btn-disconnect" class="ghost danger">Se déconnecter</button>
@@ -144,28 +139,45 @@
     </div>
 
     <details id="admin-box" class="admin">
-      <summary>Configuration administrateur : connexion aux comptes Meta</summary>
+      <summary>Configuration administrateur : connexion à Instagram et Facebook (Upload-Post)</summary>
     <div class="card">
-      <h2>1. Application Meta</h2>
-      <p class="hint">Créez une application sur developers.facebook.com (voir le guide README.md), puis collez ses identifiants ici.</p>
-      <label>Identifiant de l'app (App ID)<input id="app-id" autocomplete="off"></label>
-      <label>Clé secrète (App Secret)<input id="app-secret" type="password" autocomplete="off"></label>
-      <label>Version de l'API Graph <small>(laisser vide = v23.0)</small><input id="graph-version" placeholder="v23.0"></label>
-      <p class="hint">URI de redirection OAuth à déclarer dans l'app Meta :
-        <code id="redirect-uri"></code> <button id="btn-copy" class="ghost small">Copier</button></p>
-      <button id="btn-save-settings">Enregistrer</button>
+      <h2>1. Clé Upload-Post</h2>
+      <p class="hint">Upload-Post publie pour vous sur Instagram et Facebook, sans application Meta à créer.
+        Créez un compte sur <a href="https://www.upload-post.com" target="_blank" rel="noopener">upload-post.com</a>,
+        puis ouvrez <a href="https://app.upload-post.com/api-keys" target="_blank" rel="noopener">API Keys</a>
+        et copiez votre clé ici.</p>
+      <div class="pass-row">
+        <input id="up-key" type="password" autocomplete="off" spellcheck="false" placeholder="Clé d'API Upload-Post">
+        <button id="btn-save-key">Enregistrer la clé</button>
+      </div>
+      <div id="key-hint" class="hint"></div>
     </div>
 
-    <div class="card">
-      <h2>2. Se connecter</h2>
-      <a id="btn-login" class="button primary" href="/auth/login">Se connecter avec Facebook</a>
-      <details>
-        <summary>Autre méthode : coller un jeton d'accès</summary>
-        <p class="hint">Jeton utilisateur obtenu avec l'Explorateur de l'API Graph, avec les autorisations
-          pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish, business_management.</p>
-        <textarea id="manual-token" rows="3"></textarea>
-        <button id="btn-token">Utiliser ce jeton</button>
-      </details>
+    <div class="card" id="profile-card" hidden>
+      <h2>2. Profil et comptes</h2>
+      <p class="hint">Un « profil » Upload-Post regroupe le compte Instagram et la Page Facebook de l'événement.</p>
+      <div id="profile-box">
+        <label>Profil :
+          <select id="profile-select"></select></label>
+        <button id="btn-select-profile" class="ghost">Utiliser ce profil</button>
+      </div>
+      <div id="create-profile-box" hidden>
+        <p class="hint">Aucun profil pour l'instant : créez-en un (par exemple le nom de l'événement).</p>
+        <div class="pass-row">
+          <input id="new-profile" placeholder="nom-de-l-evenement" autocomplete="off" spellcheck="false">
+          <button id="btn-create-profile">Créer le profil</button>
+        </div>
+      </div>
+      <div id="accounts-box"></div>
+      <div class="buttons">
+        <button id="btn-connect" class="primary">Connecter / reconnecter Instagram et Facebook</button>
+        <button id="btn-refresh-accounts" class="ghost">J'ai connecté mes comptes : actualiser</button>
+      </div>
+      <div id="pages-box" hidden>
+        <label>Page Facebook à utiliser :
+          <select id="pages-select"></select></label>
+        <button id="btn-select-page" class="ghost">Utiliser cette Page</button>
+      </div>
     </div>
     </details>
 

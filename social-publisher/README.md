@@ -71,50 +71,47 @@ Un **bandeau** en haut de la page demande le **mot de passe de l'événement**. 
 
 ## Connexion à Instagram et Facebook (une seule fois)
 
-> À faire **une seule fois, par l'organisateur**, sur son PC administrateur. Les autres personnes récupèrent la connexion avec le mot de passe de l'événement : elles n'ont **rien à configurer chez Meta**.
+> À faire **une seule fois, par l'organisateur**, sur son PC administrateur. Les autres personnes récupèrent la connexion avec le mot de passe de l'événement : elles n'ont **rien à configurer**.
 
-### Conditions côté Meta
+L'outil publie via **[Upload-Post](https://www.upload-post.com)**, un service qui possède déjà sa propre application validée par Meta. Pas besoin de créer d'application chez Meta : on connecte une fois les comptes chez Upload-Post, et l'outil publie avec une **clé d'API**.
 
-- Le compte **Instagram** doit être **professionnel** (Business ou Créateur) et **lié à votre Page Facebook**.
-  Dans Instagram : *Paramètres → Type de compte et outils → Passer à un compte professionnel*, puis lier la Page.
-- Sur Facebook, la publication se fait sur une **Page**, pas sur un profil personnel.
+### Conditions
 
-### Créer l'application Meta (environ 10 minutes)
+- Le compte **Instagram** doit être **professionnel** (Business ou Créateur). Dans Instagram : *Paramètres → Type de compte et outils → Passer à un compte professionnel*.
+- Sur Facebook, la publication se fait sur une **Page**, pas sur un profil personnel. Le compte Facebook utilisé pour la connexion doit être administrateur de la Page.
 
-1. Allez sur https://developers.facebook.com, puis **Mes apps → Créer une app**.
-2. Choisissez le cas d'usage qui permet de **gérer les Pages / le contenu Instagram** (ou « Autre », puis type **Entreprise**).
-3. Ajoutez les produits **Facebook Login** (Connexion Facebook) et **Instagram** (API Instagram avec connexion Facebook).
-4. Dans **Facebook Login → Paramètres → URI de redirection OAuth valides**, ajoutez :
-   `http://localhost:8000/auth/callback`
-5. Dans **Paramètres de l'app → Général**, copiez l'**ID de l'app** et la **Clé secrète**.
+### Étapes (environ 5 minutes)
 
-L'app peut rester en **mode Développement** : en tant qu'administrateur de l'app, vous pouvez publier sur vos propres comptes sans validation (App Review) par Meta.
-
-### Dans l'application, onglet Paramètres
-
-Ouvrez la section **« Configuration administrateur »**, puis :
-
-1. Collez l'**App ID** et la **clé secrète**, puis cliquez sur **Enregistrer**.
-2. Cliquez sur **Se connecter avec Facebook** et acceptez **toutes** les autorisations demandées, pour la Page et le compte Instagram.
-3. Si vous gérez plusieurs Pages, choisissez la bonne.
+1. Créez un compte sur https://www.upload-post.com.
+2. Ouvrez **API Keys** (https://app.upload-post.com/api-keys) et copiez votre clé.
+3. Dans l'outil, onglet **Paramètres**, ouvrez **« Configuration administrateur »** :
+   1. collez la clé, puis cliquez sur **Enregistrer la clé** ;
+   2. **créez un profil** (par exemple le nom de l'événement) ou choisissez-en un existant ;
+   3. cliquez sur **Connecter / reconnecter Instagram et Facebook** : une page Upload-Post s'ouvre, connectez-y Instagram et Facebook ;
+   4. revenez dans l'outil et cliquez sur **J'ai connecté mes comptes : actualiser** ; si vous gérez plusieurs Pages, choisissez la bonne.
 4. **Partage des comptes** : cliquez sur **Générer** pour créer le mot de passe de l'événement, notez-le, puis cliquez sur **Activer le partage des comptes**. Transmettez ce mot de passe aux personnes qui utiliseront l'outil, par message privé ou de vive voix, jamais publiquement.
 5. Cliquez sur **Tester la connexion** pour vérifier.
 
-Si le bouton de connexion échoue, utilisez « Autre méthode : coller un jeton d'accès ». Générez le jeton dans l'[Explorateur de l'API Graph](https://developers.facebook.com/tools/explorer/) avec les autorisations indiquées.
+### Tarifs Upload-Post (à vérifier sur leur site)
+
+- **Gratuit** : 10 publications par mois. Une publication envoyée sur Instagram **et** Facebook compte probablement pour 2, et chaque story compte à part.
+- Pour un événement, prévoyez une **formule payante** pour le mois concerné (résiliable ensuite).
 
 ---
 
 ## Partage des comptes : comment ça marche
 
-- Les comptes (identifiants de l'app Meta, jetons d'accès) sont enregistrés **chiffrés** dans `config/comptes.enc`, protégés par le mot de passe de l'événement : 12 caractères minimum, chiffrement scrypt + AES. Sans ce mot de passe, le fichier est inutilisable.
+- La clé Upload-Post et le profil choisi sont enregistrés **chiffrés** dans `config/comptes.enc`, protégés par le mot de passe de l'événement : 12 caractères minimum, chiffrement scrypt + AES. Sans ce mot de passe, le fichier est inutilisable.
 - Les hashtags et réglages non sensibles sont dans `config/reglages.json`.
 - **L'organisateur** (installation Git) envoie automatiquement ces fichiers sur GitHub à chaque modification. **Tout le monde** les récupère automatiquement à chaque lancement.
 - Les modifications de hashtags faites par les autres personnes restent sur leur PC. Seules celles de l'organisateur sont partagées.
 - Le mot de passe n'est **jamais** enregistré dans le dépôt. Sur chaque PC, une clé locale est gardée dans `data/`, un dossier qui n'est pas partagé.
 - **Le dépôt doit rester public** pour que l'installation fonctionne sans compte GitHub. C'est pourquoi le mot de passe doit être long : utilisez le bouton « Générer ».
-- **Après l'événement, ou si le mot de passe a circulé trop largement** : dans *Paramètres*, cliquez sur *Se déconnecter*, supprimez `config/comptes.enc`, reconnectez-vous et générez un nouveau mot de passe. Pour couper immédiatement l'accès des anciens jetons, retirez aussi l'app dans Facebook (*Paramètres → Sécurité → Intégrations professionnelles*).
+- **Après l'événement, ou si le mot de passe a circulé trop largement** : dans *Paramètres*, cliquez sur *Se déconnecter*, supprimez `config/comptes.enc`, créez une nouvelle clé chez Upload-Post (et supprimez l'ancienne), collez-la et générez un nouveau mot de passe.
 
-> **Historique non partagé** : chaque PC a son propre historique et ses propres publications programmées. Coordonnez-vous pour ne pas publier deux fois la même chose.
+> **Historique non partagé** : chaque PC a son propre historique. Coordonnez-vous pour ne pas publier deux fois la même chose. Toutes les publications, de tous les PC, sont visibles dans le tableau de bord d'Upload-Post.
+
+> **Publications programmées** : si la date est à plus de 5 minutes, la publication est envoyée **tout de suite** à Upload-Post avec sa date. Elle partira **même si le PC est éteint**. Le bouton *Annuler* de l'historique l'annule aussi chez Upload-Post.
 
 ---
 
@@ -137,7 +134,8 @@ L'IA ne s'applique que lorsque c'est utile, c'est-à-dire quand le fichier doit 
 - **Instagram** : 10 éléments par carrousel, 2200 caractères et 30 hashtags par légende, 100 publications par 24 h. Les stories n'affichent pas de légende.
 - **Durées vidéo** : Reels Instagram de 3 s à 15 min, Reels Facebook de 3 à 90 s, stories de 60 s au maximum.
 - **Facebook** ne mélange pas photos et vidéos dans une même publication. Les photos forment une publication, et chaque vidéo une publication séparée.
-- Pour donner une image à Instagram, l'application la dépose brièvement sur la Page Facebook, en photo **non publiée** et invisible, puis la supprime après publication. Instagram exige en effet une adresse Internet pour les images.
+- Les fichiers (déjà améliorés) **transitent par Upload-Post**, qui les publie sur Instagram et Facebook.
+- Upload-Post applique aussi ses propres limites d'usage (de l'ordre de 50 publications par jour sur Instagram et 25 sur Facebook).
 
 ---
 

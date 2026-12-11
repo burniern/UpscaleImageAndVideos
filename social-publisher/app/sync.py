@@ -30,9 +30,10 @@ PLAIN_FILE = CONFIG_DIR / "reglages.json"
 SECRET_FILE = CONFIG_DIR / "comptes.enc"
 LOCAL_KEY = db.DATA_DIR / "cle_locale"
 
-PLAIN_KEYS = ["hashtag_groups", "default_hashtags", "graph_version"]
-SECRET_KEYS = ["app_id", "app_secret", "pages", "page_id", "page_name", "page_token",
-               "ig_user_id", "ig_username"]
+PLAIN_KEYS = ["hashtag_groups", "default_hashtags"]
+# Chiffrés : la clé Upload-Post publie sur les comptes, et le dépôt est public.
+SECRET_KEYS = ["uploadpost_api_key", "uploadpost_user", "uploadpost_accounts",
+               "facebook_page_id", "facebook_page_name"]
 
 _git_state = {"status": "idle", "message": ""}
 _git_lock = threading.Lock()
