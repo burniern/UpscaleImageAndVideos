@@ -3,6 +3,7 @@
 Cycle de vie d'une publication :
 draft -> queued (attente de traitement) -> processing -> ready (aperçu à valider)
       -> scheduled -> publishing -> done | partial | error
+                               \-> remote_scheduled (confiée à Upload-Post avec sa date) -> done | error
 Autres statuts : process_error, cancelled.
 """
 import json
@@ -181,6 +182,11 @@ def next_to_process() -> dict | None:
     return _row_to_post(
         _run("SELECT * FROM posts WHERE status = 'queued' ORDER BY id LIMIT 1", fetch="one")
     )
+
+
+def posts_with_status(status: str) -> list[dict]:
+    rows = _run("SELECT * FROM posts WHERE status = ? ORDER BY scheduled_at, id", (status,), fetch="all")
+    return [_row_to_post(r) for r in rows]
 
 
 def due_posts() -> list[dict]:

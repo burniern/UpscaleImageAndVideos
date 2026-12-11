@@ -7,6 +7,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const STATUS_LABELS = {
   queued: "En attente de traitement", processing: "Amélioration en cours", ready: "À valider",
   process_error: "Erreur de traitement", scheduled: "Programmée", publishing: "Publication en cours",
+  remote_scheduled: "Programmée (envoyée)",
   done: "Publiée", partial: "Publiée partiellement", error: "Échec", cancelled: "Annulée",
 };
 const FORMAT_LABELS = { feed: "Publication", reel: "Reel", story: "Story" };
@@ -45,7 +46,10 @@ async function loadStatus() {
   const s = STATUS;
   $("#unlock-banner").hidden = !s.sync.locked;
   $("#conn-status").innerHTML = s.connected
-    ? `<span class="dot ok"></span>Page « ${esc(s.page_name)} »` + (s.ig_username ? ` · Instagram @${esc(s.ig_username)}` : " · <span class='error'>pas d'Instagram lié</span>")
+    ? `<span class="dot ok"></span>` + [
+        s.instagram ? `Instagram ${esc(s.instagram)}` : "<span class='error'>Instagram non connecté</span>",
+        s.facebook ? `Facebook ${esc(s.page_name || s.facebook)}` : "<span class='error'>Facebook non connecté</span>",
+      ].join(" · ") + (s.reconnect.length ? " · <span class='error'>à reconnecter</span>" : "")
     : `<span class="dot"></span>Non connecté — voir Paramètres`;
   const ai = s.ai;
   $("#ai-status").innerHTML = ai.ok === null ? "Test de l'IA en cours…"
@@ -181,6 +185,7 @@ function formProblems() {
   if (fmt === "feed" && n > 1 && targets.includes("instagram"))
     warns.push("Carrousel Instagram : toutes les images sont affichées au format de la première.");
   if (STATUS && !STATUS.connected) warns.push("Vous n'êtes pas encore connecté : vous pourrez préparer les fichiers, mais pas publier.");
+  else if (STATUS) for (const t of targets) if (!STATUS[t]) warns.push(`${TARGET_LABELS[t]} n'est pas encore connecté (Paramètres) : vous pourrez préparer les fichiers, mais pas publier dessus.`);
   return { errs, warns };
 }
 function checkForm() {
@@ -280,7 +285,7 @@ function renderReview(post) {
     $("#review-caption").dataset.post = post.id;
   }
   if (ready) captionCounter($("#review-caption"), $("#review-caption-counter"));
-  if (["scheduled", "publishing", "done", "partial", "error"].includes(post.status)) {
+  if (["scheduled", "remote_scheduled", "publishing", "done", "partial", "error"].includes(post.status)) {
     $("#review-actions").hidden = true;
   }
   void key;
@@ -346,15 +351,15 @@ async function loadHistory() {
       const r = p.results[t];
       if (!r) return "";
       const links = (r.links || []).filter((l) => l.url).map((l, i) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">voir${r.links.length > 1 ? " " + (i + 1) : ""}</a>`).join(" · ");
-      const cls = r.status === "done" ? "ok-text" : r.status === "error" ? "error" : "";
+      const cls = ["done", "scheduled"].includes(r.status) ? "ok-text" : r.status === "error" ? "error" : "";
       return `<div class="presult"><strong>${TARGET_LABELS[t]}</strong> : <span class="${cls}">${esc(r.message)}</span> ${links}</div>`;
     }).join("");
-    const when = p.status === "scheduled" ? `Programmée le ${fmtDate(p.scheduled_at)}`
+    const when = ["scheduled", "remote_scheduled"].includes(p.status) ? `Programmée le ${fmtDate(p.scheduled_at)}`
       : ["done", "partial", "error", "publishing"].includes(p.status) ? `Publication : ${fmtDate(p.scheduled_at)}`
       : `Créée le ${fmtDate(p.created_at)}`;
     const acts = [];
     if (["ready", "cancelled", "queued", "processing", "process_error"].includes(p.status)) acts.push(`<button data-a="open" data-id="${p.id}">Ouvrir l'aperçu</button>`);
-    if (p.status === "scheduled") acts.push(`<button class="ghost" data-a="cancel" data-id="${p.id}">Annuler</button>`);
+    if (["scheduled", "remote_scheduled"].includes(p.status)) acts.push(`<button class="ghost" data-a="cancel" data-id="${p.id}">Annuler</button>`);
     if (["error", "partial"].includes(p.status)) acts.push(`<button data-a="retry" data-id="${p.id}">Relancer</button>`);
     if (!["processing", "publishing"].includes(p.status)) acts.push(`<button class="ghost danger" data-a="del" data-id="${p.id}">Supprimer</button>`);
     return `<div class="card hpost"><div class="thumbs">${thumb}</div>
@@ -365,7 +370,7 @@ async function loadHistory() {
         <div class="cap">${esc(p.caption)}</div>${results}</div>
       <div class="actions">${acts.join("")}</div></div>`;
   }).join("");
-  if (posts.some((p) => ["queued", "processing", "scheduled", "publishing"].includes(p.status)) && $("#tab-history").classList.contains("active")) {
+  if (posts.some((p) => ["queued", "processing", "scheduled", "remote_scheduled", "publishing"].includes(p.status)) && $("#tab-history").classList.contains("active")) {
     histTimer = setTimeout(loadHistory, 5000);
   }
 }
@@ -387,25 +392,44 @@ $("#history").addEventListener("click", async (e) => {
 });
 
 // ====================================================== Paramètres
-async function loadSettings() {
-  const s = await api("/api/settings");
-  $("#app-id").value = s.app_id;
-  $("#app-secret").value = "";
-  $("#app-secret").placeholder = s.has_secret ? "•••••• (enregistrée — laisser vide pour la garder)" : "";
-  $("#graph-version").value = s.graph_version;
-  $("#redirect-uri").textContent = s.redirect_uri;
+async function loadSettings(profiles) {
   await loadStatus();
   const st = STATUS;
+  const acc = (name, label) => name ? `<span class="ok-text">✅ ${label} : ${esc(name)}</span>`
+    : `<span class="error">❌ ${label} : non connecté</span>`;
+  const accounts = acc(st.instagram, "Instagram") + "<br>" + acc(st.page_name || st.facebook, "Facebook")
+    + (st.reconnect.length ? `<br><span class="error">À reconnecter : ${st.reconnect.map((t) => TARGET_LABELS[t] || t).join(", ")}</span>` : "");
   $("#conn-detail").innerHTML = st.connected
-    ? `<p class="ok-text">Connecté à la Page « ${esc(st.page_name)} »${st.ig_username ? ` et au compte Instagram @${esc(st.ig_username)}` : ""}.</p>`
-      + (st.has_instagram ? "" : `<p class="error">Aucun compte Instagram professionnel n'est lié à cette Page.</p>`)
-    : `<p>Non connecté.</p>`;
-  const pages = await api("/api/pages");
-  $("#pages-box").hidden = pages.pages.length < 2;
-  $("#pages-select").innerHTML = pages.pages.map((p) =>
-    `<option value="${esc(p.id)}" ${p.id === pages.selected ? "selected" : ""}>${esc(p.name)}${p.instagram ? " (@" + esc(p.instagram) + ")" : " (sans Instagram)"}</option>`).join("");
-  $("#btn-test").hidden = $("#btn-disconnect").hidden = !st.connected;
-  $("#admin-box").open = !st.connected && !st.sync.locked;
+    ? `<p>Profil Upload-Post « ${esc(st.profile)} »</p><p>${accounts}</p>`
+    : st.has_key ? `<p>Clé enregistrée : choisissez ou créez un profil ci-dessous.</p>` : `<p>Non connecté.</p>`;
+  $("#accounts-box").innerHTML = st.connected ? `<p>${accounts}</p>` : "";
+  $("#btn-test").hidden = $("#btn-disconnect").hidden = !st.has_key;
+  $("#admin-box").open = !(st.connected && st.instagram && st.facebook) && !st.sync.locked;
+  const a = await api("/api/account");
+  $("#key-hint").textContent = a.has_key ? `Clé enregistrée (${a.key_hint}). Pour la changer, collez-en une nouvelle.` : "";
+  $("#profile-card").hidden = !a.has_key;
+  if (a.has_key) {
+    if (!profiles) { try { profiles = (await api("/api/account/profiles")).profiles; } catch (e) { profiles = null; setMsg($("#settings-msg"), e.message, "err"); } }
+    if (profiles) {
+      $("#create-profile-box").hidden = profiles.length > 0;
+      $("#profile-box").hidden = profiles.length === 0;
+      $("#profile-select").innerHTML = profiles.map((p) =>
+        `<option value="${esc(p.username)}" ${p.username === a.profile ? "selected" : ""}>${esc(p.username)}`
+        + ` (${p.instagram ? "Instagram ✓" : "Instagram ✗"}, ${p.facebook ? "Facebook ✓" : "Facebook ✗"})</option>`).join("");
+    }
+    $("#btn-connect").disabled = $("#btn-refresh-accounts").disabled = !a.profile;
+    $("#pages-box").hidden = true;
+    if (a.profile && st.facebook) {
+      try {
+        const pages = await api("/api/account/pages");
+        if (pages.pages.length > 1 || (pages.pages.length === 1 && pages.selected !== pages.pages[0].id)) {
+          $("#pages-box").hidden = false;
+          $("#pages-select").innerHTML = pages.pages.map((p) =>
+            `<option value="${esc(p.id)}" data-name="${esc(p.name)}" ${p.id === pages.selected ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+        }
+      } catch { /* liste des Pages indisponible : Page par défaut du profil */ }
+    }
+  }
   renderSync(st.sync);
   const tags = await api("/api/hashtags");
   if (document.activeElement?.closest?.("#groups-editor") == null) { $("#default-tags").value = tags.default; renderGroups(tags.groups); }
@@ -486,35 +510,62 @@ $("#unlock-form").addEventListener("submit", async (e) => {
   } catch (err) { setMsg($("#unlock-msg"), err.message, "err"); }
 });
 
-$("#btn-save-settings").addEventListener("click", async () => {
+const settingsErr = (e) => setMsg($("#settings-msg"), e.message, "err");
+$("#btn-save-key").addEventListener("click", async () => {
+  const btn = $("#btn-save-key"); btn.disabled = true;
   try {
-    await postJSON("/api/settings", { app_id: $("#app-id").value, app_secret: $("#app-secret").value, graph_version: $("#graph-version").value });
-    setMsg($("#settings-msg"), "Paramètres enregistrés.", "ok"); loadSettings();
-  } catch (e) { setMsg($("#settings-msg"), e.message, "err"); }
+    const r = await postJSON("/api/account/key", { api_key: $("#up-key").value });
+    $("#up-key").value = "";
+    setMsg($("#settings-msg"), "Clé Upload-Post vérifiée et enregistrée.", "ok");
+    await loadSettings(r.profiles);
+  } catch (e) { settingsErr(e); } finally { btn.disabled = false; }
 });
-$("#btn-copy").addEventListener("click", () => navigator.clipboard.writeText($("#redirect-uri").textContent));
-$("#btn-login").addEventListener("click", (e) => {
-  if (!$("#app-id").value) { e.preventDefault(); setMsg($("#settings-msg"), "Renseignez et enregistrez d'abord l'App ID et la clé secrète.", "err"); }
-});
-$("#btn-token").addEventListener("click", async () => {
+$("#btn-select-profile").addEventListener("click", async () => {
   try {
-    await postJSON("/api/token", { token: $("#manual-token").value });
-    $("#manual-token").value = "";
-    setMsg($("#settings-msg"), "Connexion réussie.", "ok"); loadSettings();
-  } catch (e) { setMsg($("#settings-msg"), e.message, "err"); }
+    const r = await postJSON("/api/account/profile", { username: $("#profile-select").value });
+    setMsg($("#settings-msg"), "Profil sélectionné.", "ok"); loadSettings(r.profiles);
+  } catch (e) { settingsErr(e); }
+});
+$("#btn-create-profile").addEventListener("click", async () => {
+  try {
+    const r = await postJSON("/api/account/create-profile", { username: $("#new-profile").value.trim() });
+    setMsg($("#settings-msg"), "Profil créé. Connectez maintenant Instagram et Facebook.", "ok"); loadSettings(r.profiles);
+  } catch (e) { settingsErr(e); }
+});
+$("#btn-connect").addEventListener("click", async () => {
+  const win = window.open("about:blank", "_blank");  // ouvert tout de suite pour ne pas être bloqué
+  try {
+    const r = await api("/api/account/connect-link");
+    if (win) win.location = r.url; else location.href = r.url;
+    setMsg($("#settings-msg"), "Connectez Instagram et Facebook dans la page qui s'est ouverte, puis cliquez sur « J'ai connecté mes comptes : actualiser ».", "ok");
+  } catch (e) { if (win) win.close(); settingsErr(e); }
+});
+$("#btn-refresh-accounts").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/account/profiles");
+    setMsg($("#settings-msg"), "Comptes actualisés.", "ok"); loadSettings(r.profiles);
+  } catch (e) { settingsErr(e); }
 });
 $("#btn-select-page").addEventListener("click", async () => {
-  try { await postJSON("/api/pages/select", { page_id: $("#pages-select").value }); setMsg($("#settings-msg"), "Page sélectionnée.", "ok"); loadSettings(); }
-  catch (e) { setMsg($("#settings-msg"), e.message, "err"); }
+  const opt = $("#pages-select").selectedOptions[0];
+  try {
+    await postJSON("/api/account/page", { page_id: opt.value, name: opt.dataset.name });
+    setMsg($("#settings-msg"), "Page sélectionnée.", "ok"); loadSettings();
+  } catch (e) { settingsErr(e); }
 });
 $("#btn-test").addEventListener("click", async () => {
   try {
     const r = await postJSON("/api/test");
-    setMsg($("#settings-msg"), `Connexion OK : Facebook « ${r.facebook} »` + (r.instagram ? `, Instagram ${r.instagram}` : "") + (r.quota ? ` — ${r.quota}` : ""), "ok");
-  } catch (e) { setMsg($("#settings-msg"), e.message, "err"); }
+    const parts = [r.instagram ? `Instagram ${r.instagram}` : "Instagram non connecté",
+                   r.facebook ? `Facebook ${r.facebook}` : "Facebook non connecté"];
+    if (r.reconnect && r.reconnect.length) parts.push("à reconnecter : " + r.reconnect.join(", "));
+    if (r.plan) parts.push("formule " + r.plan);
+    setMsg($("#settings-msg"), "Connexion à Upload-Post OK — " + parts.join(" · "), r.instagram && r.facebook ? "ok" : "err");
+    loadSettings();
+  } catch (e) { settingsErr(e); }
 });
 $("#btn-disconnect").addEventListener("click", async () => {
-  if (!confirm("Se déconnecter de Facebook / Instagram ?")) return;
+  if (!confirm("Retirer la clé Upload-Post de cet outil ? (Vos comptes restent connectés chez Upload-Post.)")) return;
   await postJSON("/api/disconnect"); setMsg($("#settings-msg"), "Déconnecté.", "ok"); loadSettings();
 });
 
@@ -522,9 +573,6 @@ $("#btn-disconnect").addEventListener("click", async () => {
 (function init() {
   const h = location.hash.replace("#", "");
   const [tab, query] = h.split("?");
-  const params = new URLSearchParams(query || "");
-  if (params.get("error")) setMsg($("#settings-msg"), "Connexion refusée : " + params.get("error"), "err");
-  if (params.get("ok")) setMsg($("#settings-msg"), "Connexion réussie.", "ok");
   loadStatus().then(checkForm);
   loadHashtags();
   const cur = localStorage.getItem("currentPost");
