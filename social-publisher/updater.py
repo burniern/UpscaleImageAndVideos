@@ -42,7 +42,7 @@ def update() -> None:
         for d in REPLACED_DIRS:
             if (src / d).exists():
                 shutil.rmtree(ROOT / d, ignore_errors=True)
-                shutil.copytree(src / d, ROOT / d)
+                shutil.copytree(src / d, ROOT / d, dirs_exist_ok=True)
         for f in REPLACED_FILES:
             if (src / f).exists():
                 shutil.copy2(src / f, ROOT / f)

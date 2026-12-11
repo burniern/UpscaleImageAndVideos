@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import shutil
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db, enhance, sync, tools, worker
+from .version import code_version
 from .publisher import cancel_remote
 from .uploadpost import Client, UploadPostError
 
@@ -37,6 +40,30 @@ app = FastAPI(title="Publieur Instagram & Facebook", lifespan=lifespan)
 db.MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.mount("/media", StaticFiles(directory=db.MEDIA_DIR), name="media")
+
+
+VERSION = code_version()
+
+
+@app.middleware("http")
+async def no_stale_pages(request, call_next):
+    """Après une mise à jour, le navigateur doit recharger la page et ses scripts."""
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.get("/api/version")
+def version():
+    return {"version": VERSION}
+
+
+@app.post("/api/quit")
+def quit_app():
+    """Demandé par run.py quand une nouvelle version vient d'être installée."""
+    threading.Thread(target=lambda: (time.sleep(0.5), os._exit(0)), daemon=True).start()
+    return {"ok": True}
 
 
 @app.get("/")

@@ -30,12 +30,46 @@ def already_running() -> bool:
         return sock.connect_ex(("127.0.0.1", PORT)) == 0
 
 
+def _running_version() -> str | None:
+    import json
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/api/version", timeout=3) as r:
+            return json.load(r).get("version")
+    except Exception:  # noqa: BLE001 — ancienne version sans /api/version
+        return None
+
+
+def _stop_old_version() -> bool:
+    """Arrête l'ancienne version encore ouverte. Vrai si le port est libéré."""
+    import urllib.request
+
+    try:
+        urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}/api/quit", method="POST"),
+                               timeout=3).close()
+    except Exception:  # noqa: BLE001
+        pass
+    print("Une ancienne version de l'application est encore ouverte.")
+    print("Si elle ne se ferme pas toute seule, fermez son autre fenêtre noire.")
+    for _ in range(120):  # jusqu'à 2 minutes
+        if not already_running():
+            return True
+        time.sleep(1)
+    return False
+
+
 def main() -> None:
-    if already_running():  # deuxième double-clic : on ouvre simplement la page
-        print("L'application est déjà ouverte : ouverture du navigateur.")
-        webbrowser.open(f"http://localhost:{PORT}")
-        time.sleep(2)
-        return
+    if already_running():
+        from app.version import code_version
+
+        if _running_version() == code_version():  # deuxième double-clic : on ouvre simplement la page
+            print("L'application est déjà ouverte : ouverture du navigateur.")
+            webbrowser.open(f"http://localhost:{PORT}")
+            time.sleep(2)
+            return
+        if not _stop_old_version():
+            input("L'ancienne version tourne toujours. Fermez sa fenêtre puis appuyez sur Entrée…")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
         level=logging.INFO,
