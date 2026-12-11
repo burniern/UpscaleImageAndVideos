@@ -14,7 +14,7 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $Repo      = 'burniern/UpscaleImageAndVideos'
-$Branch    = 'main'
+$Branch    = if ($env:PUBLIEUR_BRANCHE) { $env:PUBLIEUR_BRANCHE } else { 'main' }  # branche de test possible
 $PyVersion = '3.12.8'
 $Dest      = Join-Path $env:LOCALAPPDATA 'PublieurSocial'
 $App       = Join-Path $Dest 'social-publisher'
@@ -35,7 +35,9 @@ try {
     Expand-Archive "$Tmp\code.zip" "$Tmp\code" -Force
     $src = Get-ChildItem "$Tmp\code" -Directory | Select-Object -First 1
     $srcApp = Join-Path $src.FullName 'social-publisher'
-    if (-not (Test-Path $srcApp)) { throw "Archive inattendue : dossier social-publisher introuvable." }
+    if (-not (Test-Path $srcApp)) {
+        throw "L'application n'est pas encore publiee sur la branche '$Branch' du depot (pull request pas encore fusionnee ?)."
+    }
     foreach ($d in 'app', 'config') {
         if (Test-Path "$App\$d") { Remove-Item "$App\$d" -Recurse -Force }
     }
