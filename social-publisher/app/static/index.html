@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Publieur Instagram &amp; Facebook</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Publieur Instagram &amp; Facebook</h1>
+  <div id="conn-status" class="conn"></div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="compose" class="active">Nouvelle publication</button>
+  <button data-tab="history">Historique</button>
+  <button data-tab="settings">Paramètres</button>
+</nav>
+
+<div id="unlock-banner" class="banner" hidden>
+  <div>
+    <strong>Retrouvez vos comptes Instagram et Facebook</strong>
+    <span>Entrez le mot de passe de l'événement qu'on vous a donné (une seule fois sur ce PC).</span>
+  </div>
+  <form id="unlock-form" class="inline">
+    <input type="password" id="unlock-pass" placeholder="Mot de passe" autocomplete="current-password">
+    <button type="submit">Déverrouiller</button>
+  </form>
+  <div id="unlock-msg" class="msg"></div>
+</div>
+
+<main>
+  <!-- ============ NOUVELLE PUBLICATION ============ -->
+  <section id="tab-compose" class="tab active">
+
+    <!-- Étape 1 : formulaire -->
+    <div id="step-form">
+      <div class="card">
+        <h2>1. Fichiers</h2>
+        <label id="dropzone">
+          <input type="file" id="file-input" multiple accept="image/*,video/*,.heic,.heif,.mov" hidden>
+          <strong>Glissez vos images et vidéos ici</strong><br>ou cliquez pour les choisir
+        </label>
+        <ul id="file-list"></ul>
+      </div>
+
+      <div class="card grid2">
+        <div>
+          <h2>2. Format</h2>
+          <label class="opt"><input type="radio" name="format" value="feed" checked>
+            Publication <small>1 fichier, ou carrousel de 2 à 10</small></label>
+          <label class="opt"><input type="radio" name="format" value="reel">
+            Reel <small>1 vidéo verticale</small></label>
+          <label class="opt"><input type="radio" name="format" value="story">
+            Story <small>une story par fichier</small></label>
+        </div>
+        <div>
+          <h2>3. Destinations</h2>
+          <label class="opt"><input type="checkbox" name="target" value="instagram" checked> Instagram</label>
+          <label class="opt"><input type="checkbox" name="target" value="facebook" checked> Facebook</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>4. Amélioration de la qualité</h2>
+        <label class="opt"><input type="checkbox" id="opt-ai" checked>
+          Agrandissement par IA <small>(Real-ESRGAN) pour les fichiers de résolution trop faible. Peut être long pour les vidéos.</small></label>
+        <label class="opt"><input type="checkbox" id="opt-retouch" checked>
+          Retouches automatiques <small>réduction du bruit, netteté, tonalité, couleurs</small></label>
+        <label class="opt"><input type="checkbox" id="opt-stab" checked>
+          Stabilisation des vidéos <small>réduit les tremblements</small></label>
+        <p class="hint">Dans tous les cas, les fichiers sont redimensionnés et encodés exactement aux formats préférés
+          par Instagram et Facebook, pour limiter leur recompression.</p>
+        <div id="ai-status" class="hint"></div>
+      </div>
+
+      <div id="form-warnings"></div>
+      <button id="btn-process" class="primary big">Améliorer et voir l'aperçu</button>
+      <div id="form-msg" class="msg"></div>
+    </div>
+
+    <!-- Étape 2 : traitement / aperçu -->
+    <div id="step-review" hidden>
+      <div class="card">
+        <div class="row-between">
+          <h2 id="review-title">Traitement en cours…</h2>
+          <button id="btn-new" class="ghost">Nouvelle publication</button>
+        </div>
+        <p id="review-sub" class="hint"></p>
+        <div id="review-files"></div>
+      </div>
+
+      <div id="review-actions" class="card" hidden>
+        <h2>Légende <span class="req" id="caption-req">obligatoire</span></h2>
+        <textarea id="review-caption" rows="7" placeholder="Écrivez le texte de la publication…"></textarea>
+        <div class="counter" id="review-caption-counter"></div>
+        <div id="tag-groups" class="chips"></div>
+        <div id="tag-warn"></div>
+        <h2>Quand publier ?</h2>
+        <label class="opt"><input type="radio" name="when" value="now" checked> Maintenant</label>
+        <label class="opt"><input type="radio" name="when" value="later"> Programmer le
+          <input type="datetime-local" id="scheduled-at"></label>
+        <p class="hint">Programmation : l'application doit être ouverte et l'ordinateur allumé à l'heure prévue.</p>
+        <div class="buttons">
+          <button id="btn-publish" class="primary big">Publier</button>
+          <button id="btn-reprocess" class="ghost">Relancer le traitement</button>
+        </div>
+        <div id="review-msg" class="msg"></div>
+      </div>
+
+      <div id="review-error" class="card" hidden>
+        <p class="error">Le traitement d'au moins un fichier a échoué (voir ci-dessus).</p>
+        <button id="btn-reprocess-err" class="ghost">Relancer le traitement</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HISTORIQUE ============ -->
+  <section id="tab-history" class="tab">
+    <div class="row-between">
+      <h2>Historique</h2>
+      <button id="btn-refresh" class="ghost">Actualiser</button>
+    </div>
+    <div id="history"></div>
+  </section>
+
+  <!-- ============ PARAMÈTRES ============ -->
+  <section id="tab-settings" class="tab">
+    <div id="settings-msg" class="msg"></div>
+
+    <div class="card">
+      <h2>Connexion actuelle</h2>
+      <div id="conn-detail"></div>
+      <div id="pages-box" hidden>
+        <label>Page Facebook à utiliser :
+          <select id="pages-select"></select></label>
+        <button id="btn-select-page">Utiliser cette Page</button>
+      </div>
+      <div class="buttons">
+        <button id="btn-test" class="ghost">Tester la connexion</button>
+        <button id="btn-disconnect" class="ghost danger">Se déconnecter</button>
+      </div>
+    </div>
+
+    <details id="admin-box" class="admin">
+      <summary>Configuration administrateur : connexion aux comptes Meta</summary>
+    <div class="card">
+      <h2>1. Application Meta</h2>
+      <p class="hint">Créez une application sur developers.facebook.com (voir le guide README.md), puis collez ses identifiants ici.</p>
+      <label>Identifiant de l'app (App ID)<input id="app-id" autocomplete="off"></label>
+      <label>Clé secrète (App Secret)<input id="app-secret" type="password" autocomplete="off"></label>
+      <label>Version de l'API Graph <small>(laisser vide = v23.0)</small><input id="graph-version" placeholder="v23.0"></label>
+      <p class="hint">URI de redirection OAuth à déclarer dans l'app Meta :
+        <code id="redirect-uri"></code> <button id="btn-copy" class="ghost small">Copier</button></p>
+      <button id="btn-save-settings">Enregistrer</button>
+    </div>
+
+    <div class="card">
+      <h2>2. Se connecter</h2>
+      <a id="btn-login" class="button primary" href="/auth/login">Se connecter avec Facebook</a>
+      <details>
+        <summary>Autre méthode : coller un jeton d'accès</summary>
+        <p class="hint">Jeton utilisateur obtenu avec l'Explorateur de l'API Graph, avec les autorisations
+          pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic, instagram_content_publish, business_management.</p>
+        <textarea id="manual-token" rows="3"></textarea>
+        <button id="btn-token">Utiliser ce jeton</button>
+      </details>
+    </div>
+    </details>
+
+    <div class="card">
+      <h2>Hashtags</h2>
+      <label>Hashtags par défaut <small>(ajoutés automatiquement à chaque nouvelle publication, modifiables avant l'envoi)</small>
+        <textarea id="default-tags" rows="2" placeholder="#marque #ville"></textarea></label>
+      <h3>Groupes de hashtags <small class="hint">(ajoutés en un clic lors de la rédaction)</small></h3>
+      <div id="groups-editor"></div>
+      <div class="buttons">
+        <button id="btn-add-group" class="ghost">+ Ajouter un groupe</button>
+        <button id="btn-save-tags">Enregistrer les hashtags</button>
+      </div>
+      <div id="tags-msg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Partage des comptes (tous les PC)</h2>
+      <div id="sync-detail"></div>
+      <form id="sync-pass-form" hidden>
+        <p class="hint">Choisissez le <strong>mot de passe de l'événement</strong> : les comptes sont alors enregistrés
+          <strong>chiffrés</strong> dans le dépôt, et toutes les personnes qui installent l'outil les retrouvent en tapant ce mot de passe.
+          Le dépôt étant public, utilisez un mot de passe long : le bouton « Générer » en crée un solide.
+          Notez-le bien, il ne peut pas être récupéré.</p>
+        <div class="pass-row">
+          <input type="text" id="sync-pass" placeholder="Mot de passe (12 caractères minimum)" autocomplete="off" spellcheck="false">
+          <button type="button" id="btn-gen-pass" class="ghost">Générer</button>
+        </div>
+        <button type="submit">Activer le partage des comptes</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Outils d'amélioration</h2>
+      <div id="tools-status"></div>
+    </div>
+  </section>
+</main>
+
+<template id="tpl-compare">
+  <div class="compare">
+    <img class="after" alt="Après">
+    <img class="before" alt="Avant">
+    <div class="handle"></div>
+    <span class="tag tag-before">Avant</span><span class="tag tag-after">Après</span>
+    <input type="range" min="0" max="100" value="50" aria-label="Comparer avant et après">
+  </div>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
